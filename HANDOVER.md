@@ -26,6 +26,10 @@ npm install
     ```bash
     npm run rebuild
     ```
+*   クリーンアップ:
+    ```bash
+    npm run clean
+    ```
 *   個別実行:
     *   コンパイル: `npm run compile`
     *   VSIX作成: `npm run package`
@@ -75,5 +79,5 @@ curl -X POST http://127.0.0.1:3000/execute \
 詳細な設計仕様は [ARCHITECTURE.md](file:///home/nakamura/git/ai-bridge-extension/ARCHITECTURE.md) を参照してください。
 
 ## 6. 成果物
-- **VSIX ファイル**: `ai-bridge-sample-0.0.2.vsix`
+- **VSIX ファイル**: `ai-bridge-sample-1.0.0.vsix`
 - **インストール手順**: [INSTALL_GUIDE.md](file:///home/nakamura/git/ai-bridge-extension/INSTALL_GUIDE.md) を参照。

@@ -2,7 +2,7 @@
     "name": "ai-bridge-sample",
     "displayName": "AI Bridge Sample",
     "description": "VS Code extension for AI agents to control Jupyter notebooks via HTTP API",
-    "version": "0.0.2",
+    "version": "1.0.0",
     "publisher": "antigravity-demo",
     "engines": {
         "vscode": "^1.96.0"
@@ -45,7 +45,8 @@
         "compile": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node",
         "watch": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --watch",
         "package": "vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links",
-        "rebuild": "./scripts/rebuild_and_package.sh"
+        "rebuild": "./scripts/rebuild_and_package.sh",
+        "clean": "./scripts/clean.sh"
     },
     "dependencies": {
         "express": "^4.21.2"

@@ -38,6 +38,12 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 npm run rebuild
 ```
 
+### クリーンアップ
+```bash
+# ビルド生成物や .vsix ファイルを削除します
+npm run clean
+```
+
 ### 個別コマンド
 ```bash
 npm install
