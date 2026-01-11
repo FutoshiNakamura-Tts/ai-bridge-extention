@@ -2,7 +2,7 @@
     "name": "ai-bridge-sample",
     "displayName": "AI Bridge Sample",
     "description": "VS Code extension for AI agents to control Jupyter notebooks via HTTP API",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "publisher": "antigravity-demo",
     "engines": {
         "vscode": "^1.96.0"
@@ -17,12 +17,8 @@
     "contributes": {
         "commands": [
             {
-                "command": "ai-bridge.executeJupyterAction",
-                "title": "AI Bridge: Execute Jupyter Action"
-            },
-            {
-                "command": "ai-bridge.showToken",
-                "title": "AI Bridge: Show Auth Token"
+                "command": "ai-bridge.checkConnection",
+                "title": "AI Bridge: Check Connection"
             },
             {
                 "command": "ai-bridge.restartServer",
@@ -36,6 +32,11 @@
                     "type": "number",
                     "default": 3000,
                     "description": "Port number for the AI Bridge HTTP server"
+                },
+                "aiBridge.authToken": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Fixed authentication token. If empty, a random token is generated."
                 }
             }
         }
@@ -46,7 +47,9 @@
         "watch": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --watch",
         "package": "vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links",
         "rebuild": "./scripts/rebuild_and_package.sh",
-        "clean": "./scripts/clean.sh"
+        "clean": "./scripts/clean.sh",
+        "install:vscode": "./scripts/install_vscode.sh",
+        "install:antigravity": "./scripts/install_antigravity.sh"
     },
     "dependencies": {
         "express": "^4.21.2"

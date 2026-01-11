@@ -118,16 +118,21 @@ export class AIBridgeServer {
                 res.status(500).json({ success: false, error: message });
             }
         });
+
+        // Verification endpoint - check if token is valid
+        this.app.get('/verify', (_req: Request, res: Response) => {
+            res.json({ status: 'ok', message: 'Connection and authentication successful' });
+        });
     }
 
     private async executeAction(action: string, args?: unknown): Promise<unknown> {
         switch (action) {
             case 'run-all':
-                await vscode.commands.executeCommand('jupyter.notebook.run');
+                await vscode.commands.executeCommand('jupyter.runallcells');
                 return { action: 'run-all', executed: true };
 
             case 'restart-kernel':
-                await vscode.commands.executeCommand('jupyter.notebook.restartKernel');
+                await vscode.commands.executeCommand('jupyter.restartkernel');
                 return { action: 'restart-kernel', executed: true };
 
             case 'add-cell-and-run': {

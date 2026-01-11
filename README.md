@@ -15,11 +15,11 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 ## 📦 インストール
 
 1. [docs/INSTALL_GUIDE.md](docs/INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
-
+　
 ## 📖 使い方
 
 1. VS Code を起動し、Jupyter ノートブック (`.ipynb`) を開きます。
-2. コマンドパレット (`Ctrl+Shift+P`) で `AI Bridge: Show Auth Token` を実行し、トークンを取得します。
+2. 設定 (`settings.json`) の `aiBridge.authToken` を確認し、トークンを取得します。接続確認にはコマンドパレットから `AI Bridge: Check Connection` を利用できます。
 3. 外部エージェントから以下のエンドポイントにリクエストを送信します。
 
 - **URL**: `http://127.0.0.1:3000`
@@ -29,6 +29,11 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
   - `POST /eval`: 任意の JS 実行
 
 詳細は [docs/HANDOVER.md](docs/HANDOVER.md) および [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を確認してください。
+
+## ⚠️ トラブルシューティング
+
+- **接続できない場合**: コマンドパレットから `AI Bridge: Restart Server` を実行してサーバーを再起動してください。
+- **ログ確認**: `Help` > `Toggle Developer Tools` の Console タブでサーバーの稼働状況を確認できます。
 
 ## 🛠 開発者向け
 

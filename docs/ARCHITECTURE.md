@@ -31,7 +31,7 @@ graph LR
 サーバーは `127.0.0.1` (localhost) にのみバインドされます。外部ネットワークからのアクセスはデフォルトで拒否されます。
 
 ### 認証 (Token-based Auth)
-- 拡張機能の初回起動時に、ランダムな 64 文字のトークン（16進数）が生成され、VS Code の `globalState` に保存されます。
+- 拡張機能の初回起動時に、ランダムな 64 文字のトークン（16進数）が生成され、VS Code の `User Settings (settings.json)` に保存されます。
 - クライアントは HTTP Header `Authorization: Bearer <TOKEN>` を含める必要があります。
 
 ### レート制限 (Rate Limiting)
