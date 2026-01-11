@@ -1,0 +1,60 @@
+{
+    "name": "ai-bridge-sample",
+    "displayName": "AI Bridge Sample",
+    "description": "VS Code extension for AI agents to control Jupyter notebooks via HTTP API",
+    "version": "0.0.2",
+    "publisher": "antigravity-demo",
+    "engines": {
+        "vscode": "^1.96.0"
+    },
+    "categories": [
+        "Other"
+    ],
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "main": "./out/extension.js",
+    "contributes": {
+        "commands": [
+            {
+                "command": "ai-bridge.executeJupyterAction",
+                "title": "AI Bridge: Execute Jupyter Action"
+            },
+            {
+                "command": "ai-bridge.showToken",
+                "title": "AI Bridge: Show Auth Token"
+            },
+            {
+                "command": "ai-bridge.restartServer",
+                "title": "AI Bridge: Restart Server"
+            }
+        ],
+        "configuration": {
+            "title": "AI Bridge",
+            "properties": {
+                "aiBridge.port": {
+                    "type": "number",
+                    "default": 3000,
+                    "description": "Port number for the AI Bridge HTTP server"
+                }
+            }
+        }
+    },
+    "scripts": {
+        "vscode:prepublish": "npm run compile",
+        "compile": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node",
+        "watch": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --watch",
+        "package": "vsce package --no-dependencies"
+    },
+    "dependencies": {
+        "express": "^4.21.2"
+    },
+    "devDependencies": {
+        "@types/express": "^4.17.21",
+        "@types/node": "^20.0.0",
+        "@types/vscode": "^1.96.0",
+        "@vscode/vsce": "^2.15.0",
+        "esbuild": "^0.27.2",
+        "typescript": "^5.0.0"
+    }
+}

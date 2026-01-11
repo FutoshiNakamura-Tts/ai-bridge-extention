@@ -1,0 +1,48 @@
+# AI Bridge Extension
+
+VS Code および Jupyter Notebook を外部の AI エージェントからプログラム経由で制御するための拡張機能です。
+
+## 🚀 主な機能
+
+- **HTTP API**: 外部から HTTP リクエストを通じて VS Code の操作が可能。
+- **Jupyter 連携**: ノートブックのセル実行、カーネル再起動、動的なセル追加と実行。
+- **動的コード実行 (Eval)**: VS Code API を用いた任意の JavaScript を実行。
+- **セキュリティ**:
+  - `127.0.0.1` 固定バインド
+  - Bearer Token 認証
+  - レート制限 (Rate Limiting)
+
+## 📦 インストール
+
+1. [INSTALL_GUIDE.md](INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
+
+## 📖 使い方
+
+1. VS Code を起動し、Jupyter ノートブック (`.ipynb`) を開きます。
+2. コマンドパレット (`Ctrl+Shift+P`) で `AI Bridge: Show Auth Token` を実行し、トークンを取得します。
+3. 外部エージェントから以下のエンドポイントにリクエストを送信します。
+
+- **URL**: `http://127.0.0.1:3000`
+- **Endpoints**:
+  - `GET /health`: 稼働確認
+  - `POST /execute`: アクション実行 (`run-all`, `restart-kernel`, `add-cell-and-run`)
+  - `POST /eval`: 任意の JS 実行
+
+詳細は [HANDOVER.md](HANDOVER.md) および [ARCHITECTURE.md](ARCHITECTURE.md) を確認してください。
+
+## 🛠 開発者向け
+
+### ビルド
+```bash
+npm install
+npm run compile
+```
+
+### パッケージ化
+```bash
+npm run package
+```
+
+## 📜 ライセンス
+
+MIT License
