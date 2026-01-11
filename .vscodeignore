@@ -6,8 +6,6 @@ test/**
 tsconfig.json
 package-lock.json
 scripts/**
-ARCHITECTURE.md
-HANDOVER.md
-INSTALL_GUIDE.md
+docs/**
 response.json
 node_modules/**

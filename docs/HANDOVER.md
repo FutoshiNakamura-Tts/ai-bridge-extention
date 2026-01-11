@@ -76,8 +76,8 @@ curl -X POST http://127.0.0.1:3000/execute \
 
 ## 5. 設計とセキュリティ
 
-詳細な設計仕様は [ARCHITECTURE.md](file:///home/nakamura/git/ai-bridge-extension/ARCHITECTURE.md) を参照してください。
+詳細な設計仕様は [ARCHITECTURE.md](ARCHITECTURE.md) を参照してください。
 
 ## 6. 成果物
 - **VSIX ファイル**: `ai-bridge-sample-1.0.0.vsix`
-- **インストール手順**: [INSTALL_GUIDE.md](file:///home/nakamura/git/ai-bridge-extension/INSTALL_GUIDE.md) を参照。
+- **インストール手順**: [INSTALL_GUIDE.md](INSTALL_GUIDE.md) を参照。

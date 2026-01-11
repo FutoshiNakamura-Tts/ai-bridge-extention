@@ -14,7 +14,7 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 
 ## 📦 インストール
 
-1. [INSTALL_GUIDE.md](INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
+1. [docs/INSTALL_GUIDE.md](docs/INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
 
 ## 📖 使い方
 
@@ -28,7 +28,7 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
   - `POST /execute`: アクション実行 (`run-all`, `restart-kernel`, `add-cell-and-run`)
   - `POST /eval`: 任意の JS 実行
 
-詳細は [HANDOVER.md](HANDOVER.md) および [ARCHITECTURE.md](ARCHITECTURE.md) を確認してください。
+詳細は [docs/HANDOVER.md](docs/HANDOVER.md) および [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を確認してください。
 
 ## 🛠 開発者向け
 
