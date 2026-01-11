@@ -22,14 +22,13 @@ npm install
 ```
 
 ### ビルド & パッケージング
-*   コンパイルのみ:
+*   一括実行 (推奨):
     ```bash
-    npm run compile
+    npm run rebuild
     ```
-*   VSIX パッケージの作成:
-    ```bash
-    npm run package
-    ```
+*   個別実行:
+    *   コンパイル: `npm run compile`
+    *   VSIX作成: `npm run package`
 *   動作確認 (開発時):
     *   F5キー を押下してデバッグモードを開始。
     *   自動的に `test/` フォルダが開いた状態で「拡張機能開発ホスト」が起動します。

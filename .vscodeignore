@@ -1,0 +1,13 @@
+.vscode/**
+.gitignore
+.vscodeignore
+src/**
+test/**
+tsconfig.json
+package-lock.json
+scripts/**
+ARCHITECTURE.md
+HANDOVER.md
+INSTALL_GUIDE.md
+response.json
+node_modules/**

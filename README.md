@@ -32,14 +32,16 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 
 ## 🛠 開発者向け
 
-### ビルド
+### ビルド & パッケージ化 (一括)
+```bash
+# 全てのクリーン、コンパイル、パッケージ化を自動で行います
+npm run rebuild
+```
+
+### 個別コマンド
 ```bash
 npm install
 npm run compile
-```
-
-### パッケージ化
-```bash
 npm run package
 ```
 
