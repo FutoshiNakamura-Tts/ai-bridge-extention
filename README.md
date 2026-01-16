@@ -19,7 +19,7 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 ## 📦 インストール
 
 1. [docs/INSTALL_GUIDE.md](docs/INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
-   (最新版: `v1.1.5`)
+   (最新版: `v1.2.1`)
 
 ## 📖 使い方
 
@@ -113,16 +113,30 @@ $env:AI_BRIDGE_PORT="34567"; $env:AI_BRIDGE_TOKEN="..."; python verify_notebook_
 
 ## 🛠 開発者向け
 
-### ビルド & パッケージ化 (一括)
-```bash
-# 全てのクリーン、コンパイル、パッケージ化を自動で行います
-npm run rebuild
+### Windows でのビルド & インストール (PowerShell)
+Windows 環境では、より便利な PowerShell スクリプトも用意されています。
+
+```powershell
+# ビルドとパッケージ化
+.\scripts\rebuild_and_package.ps1
+
+# インストール (Antigravity)
+.\scripts\install_antigravity.ps1
+
+# インストール (VS Code)
+.\scripts\install_vscode.ps1
 ```
 
-### クリーンアップ
+### Linux/Unix でのビルド & インストール (Bash)
 ```bash
-# ビルド生成物や .vsix ファイルを削除します
-npm run clean
+# ビルドとパッケージ化
+./scripts/rebuild_and_package.sh
+
+# インストール (Antigravity)
+./scripts/install_antigravity.sh
+
+# インストール (VS Code)
+./scripts/install_vscode.sh
 ```
 
 ### 個別コマンド
