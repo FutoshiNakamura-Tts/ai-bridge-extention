@@ -19,7 +19,7 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 ## 📦 インストール
 
 1. [docs/INSTALL_GUIDE.md](docs/INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
-   (最新版: `v1.2.1`)
+   (最新版: `v1.2.2`)
 
 ## 📖 使い方
 

@@ -2,7 +2,7 @@
     "name": "ai-bridge-sample",
     "displayName": "AI Bridge Sample",
     "description": "VS Code extension for AI agents to control Jupyter notebooks via HTTP API",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "publisher": "antigravity-demo",
     "license": "SEE LICENSE IN LICENSE",
     "engines": {

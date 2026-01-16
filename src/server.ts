@@ -134,9 +134,8 @@ export class AIBridgeServer {
     private async executeAction(action: string, args?: any): Promise<unknown> {
         switch (action) {
             // --- Notebook 操作 ---
-            case 'run-all':
             case 'notebook.run-all':
-                await vscode.commands.executeCommand('jupyter.runallcells');
+                await vscode.commands.executeCommand('jupyter.notebookeditor.runallcells');
                 return { action: 'notebook.run-all', executed: true };
 
             case 'restart-kernel': // レガシーサポート
@@ -325,6 +324,20 @@ export class AIBridgeServer {
                     vscode.window.showInformationMessage(message);
                 }
                 return { action: 'ui.show-message', executed: true };
+            }
+
+            case 'ui.focus-editor': {
+                const uriString = args?.uri;
+                if (!uriString) throw new Error('URI is required');
+
+                const uri = vscode.Uri.parse(uriString);
+                const doc = await vscode.workspace.openTextDocument(uri);
+                await vscode.window.showTextDocument(doc, {
+                    preview: false,
+                    preserveFocus: false
+                });
+
+                return { action: 'ui.focus-editor', executed: true, uri: uriString };
             }
 
             default:

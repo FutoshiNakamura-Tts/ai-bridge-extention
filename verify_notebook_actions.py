@@ -28,6 +28,20 @@ def check_connection():
         print_status("Could not connect to AI Bridge Server. Is the extension running?", "ERROR")
         return False
 
+def check_health():
+    try:
+        response = requests.get(f"{BASE_URL}/health")
+        if response.status_code == 200:
+            data = response.json()
+            print_status(f"Server Health: OK (Version: {data.get('version')})", "SUCCESS")
+            return True
+        else:
+            print_status(f"Health check failed: {response.status_code}", "ERROR")
+            return False
+    except Exception as e:
+        print_status(f"Health check error: {e}", "ERROR")
+        return False
+
 def execute_action(action, args=None):
     url = f"{BASE_URL}/execute"
     payload = {"action": action}
@@ -56,6 +70,9 @@ def main():
     
     if not check_connection():
         print_status("Please ensure the extension is running and the token is correct.", "tips")
+        return
+
+    if not check_health():
         return
 
     # Scenario 1: Information Retrieval
