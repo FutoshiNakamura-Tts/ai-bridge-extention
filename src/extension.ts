@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { AIBridgeServer, ServerConfig } from './server';
 import * as crypto from 'crypto';
-import { findAvailablePort } from './portManager';
+import { findAvailablePort, isPortAvailable } from './portManager';
 
 let server: AIBridgeServer | null = null;
 let outputChannel: vscode.OutputChannel | null = null;
@@ -35,10 +35,19 @@ export function activate(context: vscode.ExtensionContext) {
     const assignPortAndStartServer = async () => {
         // 1. Check if workspace has an assigned port
         let assignedPort = context.workspaceState.get<number>('aiBridge.assignedPort');
+        const configPort = configData.get('port', 3000);
 
-        // 2. If not, find an available port
+        // 2. Verify if assigned port is actually available
+        if (assignedPort) {
+            const available = await isPortAvailable(assignedPort);
+            if (!available) {
+                console.log(`AI Bridge: Previously assigned port ${assignedPort} is in use. Finding new port...`);
+                assignedPort = undefined; // Reset to trigger finding a new one
+            }
+        }
+
+        // 3. If no valid port, find an available port
         if (!assignedPort) {
-            const configPort = configData.get('port', 3000);
             try {
                 assignedPort = await findAvailablePort(configPort);
                 await context.workspaceState.update('aiBridge.assignedPort', assignedPort);
@@ -59,10 +68,22 @@ export function activate(context: vscode.ExtensionContext) {
         };
 
         // Create and start server
+        if (server) {
+            await server.stop();
+        }
         server = new AIBridgeServer(context, config);
-        server.start().catch((error) => {
+
+        try {
+            await server.start();
+        } catch (error: any) {
+            if (error.code === 'EADDRINUSE') {
+                console.warn(`AI Bridge: Port ${assignedPort} became busy during startup. Retrying with new port...`);
+                // Clear assigned port and retry once
+                await context.workspaceState.update('aiBridge.assignedPort', undefined);
+                return assignPortAndStartServer();
+            }
             vscode.window.showErrorMessage(`Failed to start AI Bridge Server: ${error}`);
-        });
+        }
     };
 
     // Start server immediately
