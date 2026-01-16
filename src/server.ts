@@ -356,9 +356,11 @@ export class AIBridgeServer {
             try {
                 // Bind only to localhost for security
                 const srv = this.app.listen(this.config.port, '127.0.0.1', () => {
-                    console.log(`AI Bridge Server listening on http://127.0.0.1:${this.config.port}`);
+                    const addr = srv.address();
+                    const actualPort = typeof addr === 'string' ? addr : addr?.port || this.config.port;
+                    console.log(`AI Bridge Server listening on http://127.0.0.1:${actualPort}`);
                     vscode.window.showInformationMessage(
-                        `AI Bridge Server started on port ${this.config.port}`
+                        `AI Bridge Server started on port ${actualPort}`
                     );
                     resolve();
                 });

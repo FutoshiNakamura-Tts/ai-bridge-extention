@@ -33,23 +33,27 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Port assignment logic
     const assignPortAndStartServer = async () => {
-        // 1. Check if workspace has an assigned port
-        let assignedPort = context.workspaceState.get<number>('aiBridge.assignedPort');
-        const configPort = configData.get('port', 3000);
-
-        // 2. Verify if assigned port is actually available
-        if (assignedPort) {
-            const available = await isPortAvailable(assignedPort);
-            if (!available) {
-                console.log(`AI Bridge: Previously assigned port ${assignedPort} is in use. Finding new port...`);
-                assignedPort = undefined; // Reset to trigger finding a new one
-            }
+        // 0. Ensure existing server is stopped before checking ports
+        if (server) {
+            await server.stop();
         }
 
-        // 3. If no valid port, find an available port
+        const configPort = configData.get('port', 3000);
+        let assignedPort = context.workspaceState.get<number>('aiBridge.assignedPort');
+
+        // Helper to get hash-based port offset
+        const getWorkspacePortOffset = () => {
+            const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+            if (!workspaceFolder) return 0;
+            const hash = crypto.createHash('md5').update(workspaceFolder.uri.toString()).digest('hex');
+            return parseInt(hash.substring(0, 4), 16) % 1000;
+        };
+
+        // 1. If no valid port, find an available port starting from a randomized offset
         if (!assignedPort) {
+            const startPort = configPort + getWorkspacePortOffset();
             try {
-                assignedPort = await findAvailablePort(configPort);
+                assignedPort = await findAvailablePort(startPort);
                 await context.workspaceState.update('aiBridge.assignedPort', assignedPort);
                 console.log(`AI Bridge: Assigned new port ${assignedPort} to this workspace`);
             } catch (error) {
@@ -57,20 +61,24 @@ export function activate(context: vscode.ExtensionContext) {
                 return;
             }
         } else {
+            // Verify if previously assigned port is still available
+            const available = await isPortAvailable(assignedPort);
+            if (!available) {
+                console.log(`AI Bridge: Previously assigned port ${assignedPort} is in use. Resetting and finding new port...`);
+                assignedPort = undefined;
+                return assignPortAndStartServer(); // Retry immediately
+            }
             console.log(`AI Bridge: Using previously assigned port ${assignedPort}`);
         }
 
         // Server configuration
         const config: ServerConfig = {
-            port: assignedPort,
+            port: assignedPort!,
             authToken: authToken!,
             enableUnsafeEval: configData.get('enableUnsafeEval', false)
         };
 
-        // Create and start server
-        if (server) {
-            await server.stop();
-        }
+        // Create server
         server = new AIBridgeServer(context, config);
 
         try {
@@ -78,8 +86,10 @@ export function activate(context: vscode.ExtensionContext) {
         } catch (error: any) {
             if (error.code === 'EADDRINUSE') {
                 console.warn(`AI Bridge: Port ${assignedPort} became busy during startup. Retrying with new port...`);
-                // Clear assigned port and retry once
+                // Clear assigned port and retry after a small random delay to avoid collision
                 await context.workspaceState.update('aiBridge.assignedPort', undefined);
+                const jitter = Math.floor(Math.random() * 200) + 50; // 50-250ms delay
+                await new Promise(r => setTimeout(r, jitter));
                 return assignPortAndStartServer();
             }
             vscode.window.showErrorMessage(`Failed to start AI Bridge Server: ${error}`);

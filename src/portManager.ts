@@ -31,7 +31,7 @@ export function isPortAvailable(port: number): Promise<boolean> {
 /**
  * 指定されたポートから開始して、利用可能なポートを検索
  */
-export async function findAvailablePort(startPort: number, maxAttempts: number = 20): Promise<number> {
+export async function findAvailablePort(startPort: number, maxAttempts: number = 100): Promise<number> {
     for (let i = 0; i < maxAttempts; i++) {
         const port = startPort + i;
         if (await isPortAvailable(port)) {

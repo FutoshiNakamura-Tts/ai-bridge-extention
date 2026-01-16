@@ -4,8 +4,11 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 
 ## 🚀 主な機能
 
-- **HTTP API**: 外部から HTTP リクエストを通じて VS Code の操作が可能。
-- **Jupyter 連携**: ノートブックのセル実行、カーネル再起動、動的なセル追加と実行。
+- **HTTP API**: 外部から HTTP リクエストを通じて VS Code の操作が可能 (`http://127.0.0.1:3000`).
+- **Jupyter 連携**:
+  - `notebook.execute-cell`: 範囲指定実行失敗時のエラー検知、長時間実行の待機。
+  - `notebook.insert-cell`: 任意の位置へのセル挿入。
+  - `notebook.get-active-notebook`: 実行結果（出力）の取得。バイナリデータは自動フィルタリング。
 - **動的コード実行 (Eval)**: VS Code API を用いた任意の JavaScript を実行。
 - **セキュリティ**:
   - `127.0.0.1` 固定バインド
@@ -15,7 +18,8 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 ## 📦 インストール
 
 1. [docs/INSTALL_GUIDE.md](docs/INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
-　
+   (最新版: `v1.1.4`)
+
 ## 📖 使い方
 
 1. VS Code を起動し、Jupyter ノートブック (`.ipynb`) を開きます。
@@ -25,10 +29,43 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 - **URL**: `http://127.0.0.1:3000`
 - **Endpoints**:
   - `GET /health`: 稼働確認
-  - `POST /execute`: アクション実行 (`run-all`, `restart-kernel`, `add-cell-and-run`)
+  - `POST /execute`: アクション実行
   - `POST /eval`: 任意の JS 実行
 
-詳細は [docs/HANDOVER.md](docs/HANDOVER.md) および [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を確認してください。
+### 実行例 (curl)
+
+**1. ヘルスチェック**
+```bash
+curl http://127.0.0.1:3000/health
+```
+
+**2. セルを挿入して実行**
+```bash
+# インデックス 14 にコードを挿入
+curl -X POST http://127.0.0.1:3000/execute \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -d '{"action": "notebook.insert-cell", "args": {"code": "print(\"Hello\")", "index": 14}}'
+```
+
+**3. 特定のセルを実行 (エラー検知付き)**
+```bash
+# インデックス 14 のセルを実行
+curl -X POST http://127.0.0.1:3000/execute \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -d '{"action": "notebook.execute-cell", "args": {"start": 14, "end": 15}}'
+```
+
+**4. 実行結果の取得**
+```bash
+curl -X POST http://127.0.0.1:3000/execute \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -d '{"action": "get.active-notebook"}'
+```
+
+詳細は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を確認してください。
 
 ## ⚠️ トラブルシューティング
 
