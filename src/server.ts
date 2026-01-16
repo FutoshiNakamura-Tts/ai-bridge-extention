@@ -79,7 +79,7 @@ export class AIBridgeServer {
         this.app.get('/health', (_req: Request, res: Response) => {
             res.json({
                 status: 'ok',
-                version: '1.1.4',
+                version: this.context.extension.packageJSON.version,
                 timestamp: new Date().toISOString()
             });
         });

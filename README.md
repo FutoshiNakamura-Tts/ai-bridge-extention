@@ -4,11 +4,12 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 
 ## 🚀 主な機能
 
-- **HTTP API**: 外部から HTTP リクエストを通じて VS Code の操作が可能 (`http://127.0.0.1:3000`).
+- **HTTP API**: 外部から HTTP リクエストを通じて VS Code の操作が可能.
 - **Jupyter 連携**:
   - `notebook.execute-cell`: 範囲指定実行失敗時のエラー検知、長時間実行の待機。
   - `notebook.insert-cell`: 任意の位置へのセル挿入。
   - `notebook.get-active-notebook`: 実行結果（出力）の取得。バイナリデータは自動フィルタリング。
+- **Auto-Discovery**: サーバー起動時にポートとトークンを `.vscode/ai-bridge.json` に自動保存。
 - **動的コード実行 (Eval)**: VS Code API を用いた任意の JavaScript を実行。
 - **セキュリティ**:
   - `127.0.0.1` 固定バインド
@@ -18,31 +19,38 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 ## 📦 インストール
 
 1. [docs/INSTALL_GUIDE.md](docs/INSTALL_GUIDE.md) を参照して、`.vsix` ファイルからインストールしてください。
-   (最新版: `v1.1.4`)
+   (最新版: `v1.1.5`)
 
 ## 📖 使い方
 
 1. VS Code を起動し、Jupyter ノートブック (`.ipynb`) を開きます。
-2. 設定 (`settings.json`) の `aiBridge.authToken` を確認し、トークンを取得します。接続確認にはコマンドパレットから `AI Bridge: Check Connection` を利用できます。
-3. 外部エージェントから以下のエンドポイントにリクエストを送信します。
+2. サーバーは自動的に空きポートで起動します。
+3. **接続情報の取得**: プロジェクトルートの `.vscode/ai-bridge.json` に最新のポートと認証トークンが自動的に書き出されます。
+   ```json
+   {
+       "port": 34567,
+       "token": "...",
+       "url": "http://127.0.0.1:34567"
+   }
+   ```
+4. 外部エージェントやスクリプトはこのファイルを読み込むことで、複雑な設定なしに接続可能です。
 
-- **URL**: `http://127.0.0.1:3000`
-- **Endpoints**:
-  - `GET /health`: 稼働確認
-  - `POST /execute`: アクション実行
-  - `POST /eval`: 任意の JS 実行
+### API エンドポイント
+- `GET /health`: 稼働確認（バージョン情報等）
+- `POST /execute`: アクション実行
+- `POST /eval`: 任意の JS 実行
 
 ### 実行例 (curl)
 
 **1. ヘルスチェック**
 ```bash
-curl http://127.0.0.1:3000/health
+curl http://127.0.0.1:<PORT>/health
 ```
 
 **2. セルを挿入して実行**
 ```bash
 # インデックス 14 にコードを挿入
-curl -X POST http://127.0.0.1:3000/execute \
+curl -X POST http://127.0.0.1:<PORT>/execute \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <TOKEN>" \
   -d '{"action": "notebook.insert-cell", "args": {"code": "print(\"Hello\")", "index": 14}}'
@@ -51,7 +59,7 @@ curl -X POST http://127.0.0.1:3000/execute \
 **3. 特定のセルを実行 (エラー検知付き)**
 ```bash
 # インデックス 14 のセルを実行
-curl -X POST http://127.0.0.1:3000/execute \
+curl -X POST http://127.0.0.1:<PORT>/execute \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <TOKEN>" \
   -d '{"action": "notebook.execute-cell", "args": {"start": 14, "end": 15}}'
@@ -59,7 +67,7 @@ curl -X POST http://127.0.0.1:3000/execute \
 
 **4. 実行結果の取得**
 ```bash
-curl -X POST http://127.0.0.1:3000/execute \
+curl -X POST http://127.0.0.1:<PORT>/execute \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <TOKEN>" \
   -d '{"action": "get.active-notebook"}'

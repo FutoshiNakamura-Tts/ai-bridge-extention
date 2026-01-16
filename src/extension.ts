@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { AIBridgeServer, ServerConfig } from './server';
 import * as crypto from 'crypto';
+import * as path from 'path';
+import * as fs from 'fs';
 import { findAvailablePort, isPortAvailable } from './portManager';
 
 let server: AIBridgeServer | null = null;
@@ -38,10 +40,10 @@ export function activate(context: vscode.ExtensionContext) {
             await server.stop();
         }
 
-        const configPort = configData.get('port', 3000);
+        const configPort = configData.get<number>('port', 0);
         let assignedPort = context.workspaceState.get<number>('aiBridge.assignedPort');
 
-        // Helper to get hash-based port offset
+        // Helper to get hash-based port offset (only used if configPort is not 0)
         const getWorkspacePortOffset = () => {
             const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
             if (!workspaceFolder) return 0;
@@ -49,8 +51,11 @@ export function activate(context: vscode.ExtensionContext) {
             return parseInt(hash.substring(0, 4), 16) % 1000;
         };
 
-        // 1. If no valid port, find an available port starting from a randomized offset
-        if (!assignedPort) {
+        // 1. Determine which port to use
+        if (configPort === 0) {
+            // Port 0 means let OS choose. We don't need to findAvailablePort here.
+            assignedPort = 0;
+        } else if (!assignedPort) {
             const startPort = configPort + getWorkspacePortOffset();
             try {
                 assignedPort = await findAvailablePort(startPort);
@@ -83,18 +88,49 @@ export function activate(context: vscode.ExtensionContext) {
 
         try {
             await server.start();
+            // After successful start, save connection info for discovery
+            const actualPort = server.getPort();
+            await saveConnectionInfo(actualPort, authToken!);
         } catch (error: any) {
-            if (error.code === 'EADDRINUSE') {
+            if (error.code === 'EADDRINUSE' && assignedPort !== 0) {
                 console.warn(`AI Bridge: Port ${assignedPort} became busy during startup. Retrying with new port...`);
-                // Clear assigned port and retry after a small random delay to avoid collision
                 await context.workspaceState.update('aiBridge.assignedPort', undefined);
-                const jitter = Math.floor(Math.random() * 200) + 50; // 50-250ms delay
+                const jitter = Math.floor(Math.random() * 200) + 50;
                 await new Promise(r => setTimeout(r, jitter));
                 return assignPortAndStartServer();
             }
             vscode.window.showErrorMessage(`Failed to start AI Bridge Server: ${error}`);
         }
     };
+
+    /**
+     * Save connection info to .vscode/ai-bridge.json
+     */
+    async function saveConnectionInfo(port: number, token: string) {
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        if (!workspaceFolder) return;
+
+        const vscodeDir = path.join(workspaceFolder.uri.fsPath, '.vscode');
+        const infoFile = path.join(vscodeDir, 'ai-bridge.json');
+
+        try {
+            if (!fs.existsSync(vscodeDir)) {
+                fs.mkdirSync(vscodeDir, { recursive: true });
+            }
+
+            const info = {
+                port,
+                token,
+                url: `http://127.0.0.1:${port}`,
+                updatedAt: new Date().toISOString()
+            };
+
+            fs.writeFileSync(infoFile, JSON.stringify(info, null, 4));
+            console.log(`AI Bridge: Connection info saved to ${infoFile}`);
+        } catch (error) {
+            console.error('AI Bridge: Failed to save connection info', error);
+        }
+    }
 
     // Start server immediately
     assignPortAndStartServer().then(() => {

@@ -2,7 +2,7 @@
     "name": "ai-bridge-sample",
     "displayName": "AI Bridge Sample",
     "description": "VS Code extension for AI agents to control Jupyter notebooks via HTTP API",
-    "version": "1.1.4",
+    "version": "1.1.5-test",
     "publisher": "antigravity-demo",
     "license": "SEE LICENSE IN LICENSE",
     "engines": {
@@ -43,7 +43,7 @@
             "properties": {
                 "aiBridge.port": {
                     "type": "number",
-                    "default": 3000,
+                    "default": 0,
                     "description": "Port number for the AI Bridge HTTP server"
                 },
                 "aiBridge.authToken": {
