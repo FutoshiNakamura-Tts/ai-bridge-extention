@@ -37,8 +37,21 @@ VS Code および Jupyter Notebook を外部の AI エージェントからプ�
 
 ### API エンドポイント
 - `GET /health`: 稼働確認（バージョン情報等）
-- `POST /execute`: アクション実行
-- `POST /eval`: 任意の JS 実行
+- `POST /execute`: プリセットされたアクション（ノートブック操作等）の実行
+- `POST /eval`: 任意の JavaScript (VS Code API) の実行
+
+---
+
+### 動的コード実行 (Eval) の有効化
+
+`/eval` エンドポイントは強力な機能を提供するため、初期設定では無効化されています。利用するには以下の手順で設定を有効にする必要があります。
+
+1. VS Code の設定 (`settings.json`) を開きます。
+2. `aiBridge.enableUnsafeEval` を `true` に設定します。
+   > [!WARNING]
+   > この設定を有効にすると、外部から任意のコードが実行可能になります。信頼できる環境でのみ使用してください。
+
+---
 
 ### 実行例 (curl)
 
@@ -73,12 +86,30 @@ curl -X POST http://127.0.0.1:<PORT>/execute \
   -d '{"action": "get.active-notebook"}'
 ```
 
+**5. VS Code API の直接実行 (Eval)**
+```bash
+# 情報メッセージを表示し、結果を返す
+curl -X POST http://127.0.0.1:<PORT>/eval \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -d '{"code": "vscode.window.showInformationMessage(\"Hello from API!\"); return \"Message Shown\";"}'
+```
+
 詳細は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を確認してください。
 
 ## ⚠️ トラブルシューティング
 
 - **接続できない場合**: コマンドパレットから `AI Bridge: Restart Server` を実行してサーバーを再起動してください。
 - **ログ確認**: `Help` > `Toggle Developer Tools` の Console タブでサーバーの稼働状況を確認できます。
+
+## 💻 Windows での利用
+Windows (PowerShell) で環境変数を設定してスクリプトを実行する場合は、以下の形式を使用してください。
+
+```powershell
+$env:AI_BRIDGE_PORT="34567"; $env:AI_BRIDGE_TOKEN="..."; python verify_notebook_actions.py
+```
+
+拡張機能の「Show Port Info」コマンドを実行すると、お使いの OS に合わせた実行例が表示されます。
 
 ## 🛠 開発者向け
 

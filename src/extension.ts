@@ -149,6 +149,10 @@ export function activate(context: vscode.ExtensionContext) {
         const port = server.getPort();
         const token = authToken || 'NOT_SET';
 
+        const pythonExample = process.platform === 'win32'
+            ? `$env:AI_BRIDGE_PORT="${port}"; $env:AI_BRIDGE_TOKEN="${token}"; python verify_notebook_actions.py`
+            : `AI_BRIDGE_TOKEN='${token}' \\\n  AI_BRIDGE_PORT=${port} \\\n  python verify_notebook_actions.py`;
+
         const info = `AI Bridge Server Information
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Port: ${port}
@@ -157,13 +161,14 @@ Auth Token: ${token}
 Connection URL: http://127.0.0.1:${port}
 
 Python Example:
-  AI_BRIDGE_TOKEN='${token}' \\
-  AI_BRIDGE_PORT=${port} \\
-  python verify_notebook_actions.py`;
+  ${pythonExample}`;
 
         vscode.window.showInformationMessage('AI Bridge Server Info (see Output)', 'Copy to Clipboard').then(selection => {
             if (selection === 'Copy to Clipboard') {
-                vscode.env.clipboard.writeText(`export AI_BRIDGE_PORT=${port}\nexport AI_BRIDGE_TOKEN='${token}'`);
+                const envCmd = process.platform === 'win32'
+                    ? `$env:AI_BRIDGE_PORT="${port}"; $env:AI_BRIDGE_TOKEN="${token}"`
+                    : `export AI_BRIDGE_PORT=${port}\nexport AI_BRIDGE_TOKEN='${token}'`;
+                vscode.env.clipboard.writeText(envCmd);
                 vscode.window.showInformationMessage('Connection info copied to clipboard!');
             }
         });
@@ -185,7 +190,9 @@ Python Example:
 
         const port = server.getPort();
         const token = authToken || 'NOT_SET';
-        const connectionInfo = `export AI_BRIDGE_PORT=${port}\nexport AI_BRIDGE_TOKEN='${token}'`;
+        const connectionInfo = process.platform === 'win32'
+            ? `$env:AI_BRIDGE_PORT="${port}"; $env:AI_BRIDGE_TOKEN="${token}"`
+            : `export AI_BRIDGE_PORT=${port}\nexport AI_BRIDGE_TOKEN='${token}'`;
 
         await vscode.env.clipboard.writeText(connectionInfo);
         vscode.window.showInformationMessage(`Connection info copied! (Port: ${port})`);
