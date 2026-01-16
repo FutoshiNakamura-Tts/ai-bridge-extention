@@ -38,5 +38,5 @@ export async function findAvailablePort(startPort: number, maxAttempts: number =
             return port;
         }
     }
-    throw new Error(`Could not find available port starting from ${startPort} after ${maxAttempts} attempts`);
+    throw new Error(`${startPort} から開始して ${maxAttempts} 回試行しましたが、利用可能なポートが見つかりませんでした`);
 }

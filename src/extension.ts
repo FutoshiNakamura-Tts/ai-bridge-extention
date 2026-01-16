@@ -9,33 +9,33 @@ let server: AIBridgeServer | null = null;
 let outputChannel: vscode.OutputChannel | null = null;
 
 /**
- * Generate a random token for authentication
+ * 認証用のランダムトークンを生成
  */
 function generateToken(): string {
     return crypto.randomBytes(32).toString('hex');
 }
 
 /**
- * AI Bridge Extension
+ * AI Bridge 拡張機能
  */
 export function activate(context: vscode.ExtensionContext) {
     console.log('AI Bridge Extension is now active!');
 
-    // Get configuration
+    // 設定の取得
     const configData = vscode.workspace.getConfiguration('aiBridge');
     let authToken = configData.get<string>('authToken');
 
     if (!authToken) {
         authToken = generateToken();
-        // Save to Global settings (User Settings)
+        // グローバル設定（ユーザー設定）に保存
         configData.update('authToken', authToken, vscode.ConfigurationTarget.Global).then(() => {
-            vscode.window.showInformationMessage('AI Bridge: Generated new Auth Token and saved to Global Settings.');
+            vscode.window.showInformationMessage('AI Bridge: 新しい認証トークンを生成し、グローバル設定に保存しました。');
         });
     }
 
-    // Port assignment logic
+    // ポート割り当てロジック
     const assignPortAndStartServer = async () => {
-        // 0. Ensure existing server is stopped before checking ports
+        // 0. ポートチェックの前に既存サーバーを確実に停止
         if (server) {
             await server.stop();
         }
@@ -43,7 +43,7 @@ export function activate(context: vscode.ExtensionContext) {
         const configPort = configData.get<number>('port', 0);
         let assignedPort = context.workspaceState.get<number>('aiBridge.assignedPort');
 
-        // Helper to get hash-based port offset (only used if configPort is not 0)
+        // ワークスペースに基づいたポートオフセットを取得するヘルパー（ポート 0 以外の場合のみ使用）
         const getWorkspacePortOffset = () => {
             const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
             if (!workspaceFolder) return 0;
@@ -51,60 +51,60 @@ export function activate(context: vscode.ExtensionContext) {
             return parseInt(hash.substring(0, 4), 16) % 1000;
         };
 
-        // 1. Determine which port to use
+        // 1. 使用するポートの決定
         if (configPort === 0) {
-            // Port 0 means let OS choose. We don't need to findAvailablePort here.
+            // ポート 0 は OS に任せる（findAvailablePort は不要）
             assignedPort = 0;
         } else if (!assignedPort) {
             const startPort = configPort + getWorkspacePortOffset();
             try {
                 assignedPort = await findAvailablePort(startPort);
                 await context.workspaceState.update('aiBridge.assignedPort', assignedPort);
-                console.log(`AI Bridge: Assigned new port ${assignedPort} to this workspace`);
+                console.log(`AI Bridge: このワークスペースに新しいポート ${assignedPort} を割り当てました`);
             } catch (error) {
-                vscode.window.showErrorMessage(`AI Bridge: Failed to find available port: ${error}`);
+                vscode.window.showErrorMessage(`AI Bridge: 利用可能なポートの検索に失敗しました: ${error}`);
                 return;
             }
         } else {
-            // Verify if previously assigned port is still available
+            // 以前割り当てられたポートがまだ利用可能か確認
             const available = await isPortAvailable(assignedPort);
             if (!available) {
-                console.log(`AI Bridge: Previously assigned port ${assignedPort} is in use. Resetting and finding new port...`);
+                console.log(`AI Bridge: 以前割り当てられたポート ${assignedPort} は使用中です。リセットして再検索します...`);
                 assignedPort = undefined;
-                return assignPortAndStartServer(); // Retry immediately
+                return assignPortAndStartServer(); // 即座にリトライ
             }
-            console.log(`AI Bridge: Using previously assigned port ${assignedPort}`);
+            console.log(`AI Bridge: 以前割り当てられたポート ${assignedPort} を使用します`);
         }
 
-        // Server configuration
+        // サーバー設定
         const config: ServerConfig = {
             port: assignedPort!,
             authToken: authToken!,
             enableUnsafeEval: configData.get('enableUnsafeEval', false)
         };
 
-        // Create server
+        // サーバー生成
         server = new AIBridgeServer(context, config);
 
         try {
             await server.start();
-            // After successful start, save connection info for discovery
+            // 正常に起動した後、発見用に接続情報を保存
             const actualPort = server.getPort();
             await saveConnectionInfo(actualPort, authToken!);
         } catch (error: any) {
             if (error.code === 'EADDRINUSE' && assignedPort !== 0) {
-                console.warn(`AI Bridge: Port ${assignedPort} became busy during startup. Retrying with new port...`);
+                console.warn(`AI Bridge: 起動中にポート ${assignedPort} が塞がれました。新しいポートでリトライします...`);
                 await context.workspaceState.update('aiBridge.assignedPort', undefined);
                 const jitter = Math.floor(Math.random() * 200) + 50;
                 await new Promise(r => setTimeout(r, jitter));
                 return assignPortAndStartServer();
             }
-            vscode.window.showErrorMessage(`Failed to start AI Bridge Server: ${error}`);
+            vscode.window.showErrorMessage(`AI Bridge サーバーの起動に失敗しました: ${error}`);
         }
     };
 
     /**
-     * Save connection info to .vscode/ai-bridge.json
+     * 接続情報を .vscode/ai-bridge.json に保存
      */
     async function saveConnectionInfo(port: number, token: string) {
         const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
@@ -126,9 +126,9 @@ export function activate(context: vscode.ExtensionContext) {
             };
 
             fs.writeFileSync(infoFile, JSON.stringify(info, null, 4));
-            console.log(`AI Bridge: Connection info saved to ${infoFile}`);
+            console.log(`AI Bridge: 接続情報を ${infoFile} に保存しました`);
         } catch (error) {
-            console.error('AI Bridge: Failed to save connection info', error);
+            console.error('AI Bridge: 接続情報の保存に失敗しました', error);
         }
     }
 

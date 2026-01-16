@@ -2,10 +2,10 @@ import * as http from 'http';
 import express, { Request, Response, NextFunction } from 'express';
 import * as vscode from 'vscode';
 
-// Rate limiting state
+// レート制限の状態
 const requestCounts = new Map<string, { count: number; resetTime: number }>();
-const RATE_LIMIT = 60; // requests per minute
-const RATE_WINDOW = 60 * 1000; // 1 minute in ms
+const RATE_LIMIT = 60; // 1分あたりのリクエスト数
+const RATE_WINDOW = 60 * 1000; // 1分 (ミリ秒)
 
 export interface ServerConfig {
     port: number;
@@ -28,10 +28,10 @@ export class AIBridgeServer {
     }
 
     private setupMiddleware(): void {
-        // JSON body parser
+        // JSON ボディパーサー
         this.app.use(express.json());
 
-        // Rate limiting middleware
+        // レート制限ミドルウェア
         this.app.use((req: Request, res: Response, next: NextFunction) => {
             const ip = req.ip || 'unknown';
             const now = Date.now();
@@ -52,7 +52,7 @@ export class AIBridgeServer {
             next();
         });
 
-        // Auth middleware (skip for health check)
+        // 認証ミドルウェア (ヘルスチェックはスキップ)
         this.app.use((req: Request, res: Response, next: NextFunction) => {
             if (req.path === '/health') {
                 return next();
@@ -75,7 +75,7 @@ export class AIBridgeServer {
     }
 
     private setupRoutes(): void {
-        // Health check endpoint
+        // ヘルスチェックエンドポイント
         this.app.get('/health', (_req: Request, res: Response) => {
             res.json({
                 status: 'ok',
@@ -84,7 +84,7 @@ export class AIBridgeServer {
             });
         });
 
-        // Execute predefined action
+        // 定義済みアクションの実行
         this.app.post('/execute', async (req: Request, res: Response) => {
             const { action, args } = req.body;
 
@@ -102,7 +102,7 @@ export class AIBridgeServer {
             }
         });
 
-        // Eval endpoint - execute arbitrary JS with VS Code API access
+        // Eval エンドポイント - VS Code API へのアクセスを伴う任意の JS を実行
         this.app.post('/eval', async (req: Request, res: Response) => {
             if (!this.config.enableUnsafeEval) {
                 res.status(403).json({ error: 'Unsafe eval is disabled by configuration' });
@@ -133,13 +133,13 @@ export class AIBridgeServer {
 
     private async executeAction(action: string, args?: any): Promise<unknown> {
         switch (action) {
-            // --- Notebook Operations ---
+            // --- Notebook 操作 ---
             case 'run-all':
             case 'notebook.run-all':
                 await vscode.commands.executeCommand('jupyter.runallcells');
                 return { action: 'notebook.run-all', executed: true };
 
-            case 'restart-kernel': // Legacy support
+            case 'restart-kernel': // レガシーサポート
                 await vscode.commands.executeCommand('jupyter.restartkernel');
                 return { action: 'restart-kernel', executed: true };
 
@@ -172,14 +172,14 @@ export class AIBridgeServer {
                 };
             }
 
-            case 'add-cell-and-run': // Legacy support (keeping for now, but notebook.insert-cell is preferred)
+            case 'add-cell-and-run': // レガシーサポート (暫定的に維持、notebook.insert-cell を推奨)
             case 'notebook.insert-cell': {
                 const activeEditor = vscode.window.activeNotebookEditor;
-                if (!activeEditor) throw new Error('No active notebook found');
+                if (!activeEditor) throw new Error('アクティブなノートブックが見つかりません');
 
                 const notebook = activeEditor.notebook;
                 const codeContent = args?.code || '# New cell';
-                const index = args?.index ?? notebook.cellCount; // Default to end
+                const index = args?.index ?? notebook.cellCount; // デフォルトは末尾
                 const kind = args?.type === 'markdown' ? vscode.NotebookCellKind.Markup : vscode.NotebookCellKind.Code;
                 const language = args?.language || 'python';
 
@@ -221,7 +221,7 @@ export class AIBridgeServer {
                 const cells = activeEditor.notebook.getCells().map(cell => {
                     const simplifiedOutputs = cell.outputs.map(output => {
                         return output.items.map(item => {
-                            // Check for text-based mime types
+                            // テキストベースの MIME タイプを確認
                             const isText = item.mime.startsWith('text/') ||
                                 item.mime.includes('json') ||
                                 item.mime.includes('xml') ||
@@ -258,7 +258,7 @@ export class AIBridgeServer {
                     };
                 });
 
-                // Get focused cell index
+                // フォーカスされているセルのインデックスを取得
                 const focusedIndex = activeEditor.selections.length > 0 ? activeEditor.selections[0].start : -1;
 
                 return {
@@ -277,7 +277,7 @@ export class AIBridgeServer {
                 } else if (vscode.window.activeTextEditor) {
                     uri = vscode.window.activeTextEditor.document.uri;
                 } else {
-                    throw new Error('No URI provided and no active text editor');
+                    throw new Error('URI が指定されておらず、アクティブなエディタもありません');
                 }
 
                 const doc = await vscode.workspace.openTextDocument(uri);
@@ -291,7 +291,7 @@ export class AIBridgeServer {
 
             case 'get.diagnostics': {
                 const diagnostics = vscode.languages.getDiagnostics();
-                // Filter and simplify structure to avoid circular refs and reduce size
+                // 循環参照を避けサイズを削減するため、構造をフィルタリングして簡略化
                 const simplified = diagnostics.map(([uri, diags]) => ({
                     uri: uri.toString(),
                     diagnostics: diags.map(d => ({
@@ -333,11 +333,11 @@ export class AIBridgeServer {
     }
 
     private async evalCode(code: string): Promise<unknown> {
-        // Create a function with VS Code API available in scope
+        // スコープ内で VS Code API が利用可能な関数を作成
         const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
 
         try {
-            // The eval function has access to vscode and context
+            // eval 関数は vscode と context にアクセス可能
             const fn = new AsyncFunction('vscode', 'context', `
                 return (async () => {
                     ${code}
@@ -354,7 +354,7 @@ export class AIBridgeServer {
     public start(): Promise<void> {
         return new Promise((resolve, reject) => {
             try {
-                // Bind only to localhost for security
+                // セキュリティのため localhost にのみバインド
                 const srv = this.app.listen(this.config.port, '127.0.0.1', () => {
                     const addr = srv.address();
                     const actualPort = typeof addr === 'string' ? addr : addr?.port || this.config.port;
