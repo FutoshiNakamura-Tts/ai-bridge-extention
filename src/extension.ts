@@ -1,8 +1,10 @@
 import * as vscode from 'vscode';
 import { AIBridgeServer, ServerConfig } from './server';
 import * as crypto from 'crypto';
+import { findAvailablePort } from './portManager';
 
 let server: AIBridgeServer | null = null;
+let outputChannel: vscode.OutputChannel | null = null;
 
 /**
  * Generate a random token for authentication
@@ -29,25 +31,114 @@ export function activate(context: vscode.ExtensionContext) {
         });
     }
 
-    // Server configuration
-    const config: ServerConfig = {
-        port: configData.get('port', 3000),
-        authToken: authToken
+    // Port assignment logic
+    const assignPortAndStartServer = async () => {
+        // 1. Check if workspace has an assigned port
+        let assignedPort = context.workspaceState.get<number>('aiBridge.assignedPort');
+
+        // 2. If not, find an available port
+        if (!assignedPort) {
+            const configPort = configData.get('port', 3000);
+            try {
+                assignedPort = await findAvailablePort(configPort);
+                await context.workspaceState.update('aiBridge.assignedPort', assignedPort);
+                console.log(`AI Bridge: Assigned new port ${assignedPort} to this workspace`);
+            } catch (error) {
+                vscode.window.showErrorMessage(`AI Bridge: Failed to find available port: ${error}`);
+                return;
+            }
+        } else {
+            console.log(`AI Bridge: Using previously assigned port ${assignedPort}`);
+        }
+
+        // Server configuration
+        const config: ServerConfig = {
+            port: assignedPort,
+            authToken: authToken!,
+            enableUnsafeEval: configData.get('enableUnsafeEval', false)
+        };
+
+        // Create and start server
+        server = new AIBridgeServer(context, config);
+        server.start().catch((error) => {
+            vscode.window.showErrorMessage(`Failed to start AI Bridge Server: ${error}`);
+        });
     };
 
-    // Create and start server
-    server = new AIBridgeServer(context, config);
-    server.start().catch((error) => {
-        vscode.window.showErrorMessage(`Failed to start AI Bridge Server: ${error}`);
+    // Start server immediately
+    assignPortAndStartServer().then(() => {
+        console.log('AI Bridge Server startup initiated');
+    }).catch(err => {
+        console.error('AI Bridge Server startup failed', err);
+    });
+
+    // Command: Show Port Info
+    const showPortInfoCommand = vscode.commands.registerCommand('ai-bridge.showPortInfo', async () => {
+        if (!server || !server.isRunning()) {
+            vscode.window.showWarningMessage('AI Bridge Server is not running');
+            return;
+        }
+
+        const port = server.getPort();
+        const token = authToken || 'NOT_SET';
+
+        const info = `AI Bridge Server Information
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Port: ${port}
+Status: Running
+Auth Token: ${token}
+Connection URL: http://127.0.0.1:${port}
+
+Python Example:
+  AI_BRIDGE_TOKEN='${token}' \\
+  AI_BRIDGE_PORT=${port} \\
+  python verify_notebook_actions.py`;
+
+        vscode.window.showInformationMessage('AI Bridge Server Info (see Output)', 'Copy to Clipboard').then(selection => {
+            if (selection === 'Copy to Clipboard') {
+                vscode.env.clipboard.writeText(`export AI_BRIDGE_PORT=${port}\nexport AI_BRIDGE_TOKEN='${token}'`);
+                vscode.window.showInformationMessage('Connection info copied to clipboard!');
+            }
+        });
+
+        // Also log to output channel
+        if (!outputChannel) {
+            outputChannel = vscode.window.createOutputChannel('AI Bridge');
+        }
+        outputChannel.appendLine(info);
+        outputChannel.show();
+    });
+
+    // Command: Copy Connection Info
+    const copyConnectionInfoCommand = vscode.commands.registerCommand('ai-bridge.copyConnectionInfo', async () => {
+        if (!server || !server.isRunning()) {
+            vscode.window.showWarningMessage('AI Bridge Server is not running');
+            return;
+        }
+
+        const port = server.getPort();
+        const token = authToken || 'NOT_SET';
+        const connectionInfo = `export AI_BRIDGE_PORT=${port}\nexport AI_BRIDGE_TOKEN='${token}'`;
+
+        await vscode.env.clipboard.writeText(connectionInfo);
+        vscode.window.showInformationMessage(`Connection info copied! (Port: ${port})`);
+    });
+
+    // Command: Reset Port Assignment
+    const resetPortCommand = vscode.commands.registerCommand('ai-bridge.resetPort', async () => {
+        await context.workspaceState.update('aiBridge.assignedPort', undefined);
+        vscode.window.showInformationMessage('Port assignment reset. Please reload the window to reassign.', 'Reload Window').then(selection => {
+            if (selection === 'Reload Window') {
+                vscode.commands.executeCommand('workbench.action.reloadWindow');
+            }
+        });
     });
 
     // Command to check connection and authentication
     const checkConnectionCommand = vscode.commands.registerCommand('ai-bridge.checkConnection', async () => {
         try {
-            const port = configData.get('port', 3000);
+            const port = server?.getPort() || configData.get('port', 3000);
 
-            // Note: In a real environment, you might need to use node-fetch or axios if fetch is not available globally depending on Node version,
-            // but VS Code's extension host environment (Node 16+) supports global fetch.
             const response = await fetch(`http://127.0.0.1:${port}/verify`, {
                 method: 'GET',
                 headers: {
@@ -69,11 +160,22 @@ export function activate(context: vscode.ExtensionContext) {
     const restartServerCommand = vscode.commands.registerCommand('ai-bridge.restartServer', async () => {
         if (server) {
             await server.stop();
-            await server.start();
+            await assignPortAndStartServer();
             vscode.window.showInformationMessage('AI Bridge Server restarted');
         }
     });
 
+    // Listner for configuration changes
+    context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(e => {
+        if (e.affectsConfiguration('aiBridge')) {
+            vscode.window.showInformationMessage('AI Bridge settings changed. Restarting server...');
+            vscode.commands.executeCommand('ai-bridge.restartServer');
+        }
+    }));
+
+    context.subscriptions.push(showPortInfoCommand);
+    context.subscriptions.push(copyConnectionInfoCommand);
+    context.subscriptions.push(resetPortCommand);
     context.subscriptions.push(checkConnectionCommand);
     context.subscriptions.push(restartServerCommand);
 }

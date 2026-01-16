@@ -2,8 +2,9 @@
     "name": "ai-bridge-sample",
     "displayName": "AI Bridge Sample",
     "description": "VS Code extension for AI agents to control Jupyter notebooks via HTTP API",
-    "version": "1.0.2",
+    "version": "1.1.4",
     "publisher": "antigravity-demo",
+    "license": "SEE LICENSE IN LICENSE",
     "engines": {
         "vscode": "^1.96.0"
     },
@@ -16,6 +17,18 @@
     "main": "./out/extension.js",
     "contributes": {
         "commands": [
+            {
+                "command": "ai-bridge.showPortInfo",
+                "title": "AI Bridge: Show Port Info"
+            },
+            {
+                "command": "ai-bridge.copyConnectionInfo",
+                "title": "AI Bridge: Copy Connection Info"
+            },
+            {
+                "command": "ai-bridge.resetPort",
+                "title": "AI Bridge: Reset Port Assignment"
+            },
             {
                 "command": "ai-bridge.checkConnection",
                 "title": "AI Bridge: Check Connection"
@@ -37,6 +50,11 @@
                     "type": "string",
                     "default": "",
                     "description": "Fixed authentication token. If empty, a random token is generated."
+                },
+                "aiBridge.enableUnsafeEval": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable the /eval endpoint. WARNING: This allows arbitrary code execution and is a security risk."
                 }
             }
         }

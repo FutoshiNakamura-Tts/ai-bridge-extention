@@ -10,6 +10,7 @@ const RATE_WINDOW = 60 * 1000; // 1 minute in ms
 export interface ServerConfig {
     port: number;
     authToken: string;
+    enableUnsafeEval: boolean;
 }
 
 export class AIBridgeServer {
@@ -78,7 +79,7 @@ export class AIBridgeServer {
         this.app.get('/health', (_req: Request, res: Response) => {
             res.json({
                 status: 'ok',
-                version: '0.0.1',
+                version: '1.1.4',
                 timestamp: new Date().toISOString()
             });
         });
@@ -103,6 +104,11 @@ export class AIBridgeServer {
 
         // Eval endpoint - execute arbitrary JS with VS Code API access
         this.app.post('/eval', async (req: Request, res: Response) => {
+            if (!this.config.enableUnsafeEval) {
+                res.status(403).json({ error: 'Unsafe eval is disabled by configuration' });
+                return;
+            }
+
             const { code } = req.body;
 
             if (!code || typeof code !== 'string') {
@@ -125,47 +131,200 @@ export class AIBridgeServer {
         });
     }
 
-    private async executeAction(action: string, args?: unknown): Promise<unknown> {
+    private async executeAction(action: string, args?: any): Promise<unknown> {
         switch (action) {
+            // --- Notebook Operations ---
             case 'run-all':
+            case 'notebook.run-all':
                 await vscode.commands.executeCommand('jupyter.runallcells');
-                return { action: 'run-all', executed: true };
+                return { action: 'notebook.run-all', executed: true };
 
-            case 'restart-kernel':
+            case 'restart-kernel': // Legacy support
                 await vscode.commands.executeCommand('jupyter.restartkernel');
                 return { action: 'restart-kernel', executed: true };
 
-            case 'add-cell-and-run': {
+            case 'notebook.execute-cell': {
                 const activeEditor = vscode.window.activeNotebookEditor;
-                if (!activeEditor) {
-                    throw new Error('No active notebook found');
+                if (!activeEditor) throw new Error('No active notebook found');
+                const start = args?.start || 0;
+                const end = args?.end || start + 1;
+                await vscode.commands.executeCommand('notebook.cell.execute', { start, end });
+                return { action: 'notebook.execute-cell', executed: true, range: { start, end } };
+            }
+
+            case 'notebook.execute-selected': {
+                const activeEditor = vscode.window.activeNotebookEditor;
+                if (!activeEditor) throw new Error('No active notebook found');
+
+                // Execute all selected ranges
+                const selections = activeEditor.selections;
+                for (const selection of selections) {
+                    await vscode.commands.executeCommand('notebook.cell.execute', {
+                        start: selection.start,
+                        end: selection.end
+                    });
                 }
 
-                const notebook = activeEditor.notebook;
-                const codeContent = typeof args === 'object' && args !== null && 'code' in args
-                    ? String((args as { code: unknown }).code)
-                    : 'print("Hello from AI Bridge!")';
+                return {
+                    action: 'notebook.execute-selected',
+                    executed: true,
+                    selections: selections.map(s => ({ start: s.start, end: s.end }))
+                };
+            }
 
-                const cell = new vscode.NotebookCellData(
-                    vscode.NotebookCellKind.Code,
-                    codeContent,
-                    'python'
-                );
+            case 'add-cell-and-run': // Legacy support (keeping for now, but notebook.insert-cell is preferred)
+            case 'notebook.insert-cell': {
+                const activeEditor = vscode.window.activeNotebookEditor;
+                if (!activeEditor) throw new Error('No active notebook found');
+
+                const notebook = activeEditor.notebook;
+                const codeContent = args?.code || '# New cell';
+                const index = args?.index ?? notebook.cellCount; // Default to end
+                const kind = args?.type === 'markdown' ? vscode.NotebookCellKind.Markup : vscode.NotebookCellKind.Code;
+                const language = args?.language || 'python';
+
+                const cell = new vscode.NotebookCellData(kind, codeContent, kind === vscode.NotebookCellKind.Code ? language : 'markdown');
                 const edit = new vscode.WorkspaceEdit();
-                const lastIndex = notebook.cellCount;
-                edit.set(notebook.uri, [
-                    vscode.NotebookEdit.insertCells(lastIndex, [cell])
-                ]);
+                edit.set(notebook.uri, [vscode.NotebookEdit.insertCells(index, [cell])]);
                 await vscode.workspace.applyEdit(edit);
 
-                // Execute the new cell after a short delay
-                await new Promise(resolve => setTimeout(resolve, 500));
-                await vscode.commands.executeCommand('notebook.cell.execute', {
-                    start: lastIndex,
-                    end: lastIndex + 1
+                return { action: 'notebook.insert-cell', executed: true, index };
+            }
+
+            case 'notebook.delete-cell': {
+                const activeEditor = vscode.window.activeNotebookEditor;
+                if (!activeEditor) throw new Error('No active notebook found');
+
+                const index = args?.index;
+                if (typeof index !== 'number') throw new Error('Index is required for delete-cell');
+
+                const notebook = activeEditor.notebook;
+                const edit = new vscode.WorkspaceEdit();
+                edit.set(notebook.uri, [vscode.NotebookEdit.deleteCells(new vscode.NotebookRange(index, index + 1))]);
+                await vscode.workspace.applyEdit(edit);
+
+                return { action: 'notebook.delete-cell', executed: true, index };
+            }
+
+            case 'notebook.save': {
+                const activeEditor = vscode.window.activeNotebookEditor;
+                if (!activeEditor) throw new Error('No active notebook found');
+                await activeEditor.notebook.save();
+                return { action: 'notebook.save', executed: true };
+            }
+
+            // --- Context Operations (Read-Only) ---
+            case 'get.active-notebook': {
+                const activeEditor = vscode.window.activeNotebookEditor;
+                if (!activeEditor) return { active: false };
+
+                const cells = activeEditor.notebook.getCells().map(cell => {
+                    const simplifiedOutputs = cell.outputs.map(output => {
+                        return output.items.map(item => {
+                            // Check for text-based mime types
+                            const isText = item.mime.startsWith('text/') ||
+                                item.mime.includes('json') ||
+                                item.mime.includes('xml') ||
+                                item.mime === 'application/vnd.code.notebook.stdout' ||
+                                item.mime === 'application/vnd.code.notebook.stderr' ||
+                                item.mime === 'application/vnd.code.notebook.error';
+
+                            if (isText) {
+                                const text = Buffer.from(item.data).toString('utf8');
+                                return {
+                                    mime: item.mime,
+                                    text: text.length > 5000 ? text.substring(0, 5000) + '... (truncated)' : text
+                                };
+                            } else {
+                                return {
+                                    mime: item.mime,
+                                    text: '[Binary data]'
+                                };
+                            }
+                        });
+                    }).flat();
+
+                    return {
+                        index: cell.index,
+                        kind: cell.kind === vscode.NotebookCellKind.Code ? 'code' : 'markdown',
+                        documentText: cell.document.getText(),
+                        languageId: cell.document.languageId,
+                        outputs: simplifiedOutputs,
+                        executionSummary: cell.executionSummary ? {
+                            success: cell.executionSummary.success,
+                            executionOrder: cell.executionSummary.executionOrder,
+                            timing: cell.executionSummary.timing
+                        } : undefined
+                    };
                 });
 
-                return { action: 'add-cell-and-run', executed: true, cellIndex: lastIndex };
+                // Get focused cell index
+                const focusedIndex = activeEditor.selections.length > 0 ? activeEditor.selections[0].start : -1;
+
+                return {
+                    active: true,
+                    uri: activeEditor.notebook.uri.toString(),
+                    cellCount: activeEditor.notebook.cellCount,
+                    focusedCellIndex: focusedIndex,
+                    cells
+                };
+            }
+
+            case 'get.file-content': {
+                let uri: vscode.Uri;
+                if (args?.uri) {
+                    uri = vscode.Uri.parse(args.uri);
+                } else if (vscode.window.activeTextEditor) {
+                    uri = vscode.window.activeTextEditor.document.uri;
+                } else {
+                    throw new Error('No URI provided and no active text editor');
+                }
+
+                const doc = await vscode.workspace.openTextDocument(uri);
+                return {
+                    uri: uri.toString(),
+                    languageId: doc.languageId,
+                    content: doc.getText(),
+                    lineCount: doc.lineCount
+                };
+            }
+
+            case 'get.diagnostics': {
+                const diagnostics = vscode.languages.getDiagnostics();
+                // Filter and simplify structure to avoid circular refs and reduce size
+                const simplified = diagnostics.map(([uri, diags]) => ({
+                    uri: uri.toString(),
+                    diagnostics: diags.map(d => ({
+                        message: d.message,
+                        severity: d.severity,
+                        range: {
+                            startLine: d.range.start.line,
+                            startChar: d.range.start.character,
+                            endLine: d.range.end.line,
+                            endChar: d.range.end.character
+                        },
+                        source: d.source,
+                        code: typeof d.code === 'object' ? String(d.code?.value) : String(d.code)
+                    }))
+                })).filter(item => item.diagnostics.length > 0);
+
+                return { diagnostics: simplified };
+            }
+
+            // --- UI Operations ---
+            case 'ui.show-message': {
+                const message = args?.message;
+                if (!message) throw new Error('Message is required');
+                const type = args?.type || 'info';
+
+                if (type === 'error') {
+                    vscode.window.showErrorMessage(message);
+                } else if (type === 'warning') {
+                    vscode.window.showWarningMessage(message);
+                } else {
+                    vscode.window.showInformationMessage(message);
+                }
+                return { action: 'ui.show-message', executed: true };
             }
 
             default:
@@ -232,5 +391,9 @@ export class AIBridgeServer {
 
     public isRunning(): boolean {
         return this.server !== null;
+    }
+
+    public getPort(): number {
+        return this.config.port;
     }
 }
